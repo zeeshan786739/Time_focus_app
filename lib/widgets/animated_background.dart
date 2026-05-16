@@ -1,0 +1,124 @@
+import 'dart:ui';
+
+import 'package:flutter/material.dart';
+
+import '../core/constants/app_colors.dart';
+
+class AnimatedBackground extends StatefulWidget {
+  const AnimatedBackground({super.key, required this.isDark, required this.child});
+
+  final bool isDark;
+  final Widget child;
+
+  @override
+  State<AnimatedBackground> createState() => _AnimatedBackgroundState();
+}
+
+class _AnimatedBackgroundState extends State<AnimatedBackground>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 18),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final t = _controller.value;
+        final colors = widget.isDark
+            ? [
+                AppColors.darkBgTop,
+                Color.lerp(AppColors.darkBgMid, const Color(0xFF312E81), t)!,
+                AppColors.darkBgBottom,
+              ]
+            : [
+                AppColors.lightBgTop,
+                Color.lerp(AppColors.lightBgMid, Colors.white, t)!,
+                AppColors.lightBgBottom,
+              ];
+
+        return Stack(
+          fit: StackFit.expand,
+          alignment: Alignment.topLeft,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: colors,
+                ),
+              ),
+            ),
+            if (widget.isDark)
+              Positioned(
+                top: -80 + 40 * t,
+                right: -60,
+                child: _GlowOrb(
+                  color: AppColors.accent.withValues(alpha: 0.22),
+                  size: 220,
+                ),
+              ),
+            if (widget.isDark)
+              Positioned(
+                bottom: 100 - 50 * t,
+                left: -40,
+                child: _GlowOrb(
+                  color: AppColors.secondaryAccent.withValues(alpha: 0.12),
+                  size: 180,
+                ),
+              ),
+            if (!widget.isDark)
+              Positioned(
+                top: 40,
+                right: -20,
+                child: _GlowOrb(
+                  color: AppColors.accent.withValues(alpha: 0.12),
+                  size: 200,
+                ),
+              ),
+            widget.child,
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _GlowOrb extends StatelessWidget {
+  const _GlowOrb({required this.color, required this.size});
+
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: ImageFiltered(
+        imageFilter: ImageFilter.blur(sigmaX: 60, sigmaY: 60),
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: color,
+          ),
+        ),
+      ),
+    );
+  }
+}
