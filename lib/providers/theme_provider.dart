@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../services/storage_service.dart';
 
 class ThemeProvider extends ChangeNotifier {
   ThemeProvider() {
-    _load();
+    initialization = _load();
   }
+
+  late final Future<void> initialization;
 
   bool _isDark = true;
   bool get isDark => _isDark;
@@ -20,7 +24,7 @@ class ThemeProvider extends ChangeNotifier {
     if (_isDark == value) return;
     _isDark = value;
     notifyListeners();
-    await StorageService.instance.saveDarkMode(value);
+    unawaited(StorageService.instance.saveDarkMode(value));
   }
 
   Future<void> toggle() => setDark(!_isDark);

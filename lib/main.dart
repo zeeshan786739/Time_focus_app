@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:provider/provider.dart';
 
+import 'core/constants/app_strings.dart';
 import 'core/theme/app_theme.dart';
 import 'providers/task_provider.dart';
 import 'providers/theme_provider.dart';
-import 'screens/splash_screen.dart';
+import 'screens/app_bootstrap.dart';
 import 'services/audio_service.dart';
 import 'services/notification_service.dart';
 import 'widgets/animated_background.dart';
@@ -12,19 +16,24 @@ import 'widgets/animated_background.dart';
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  final binding = WidgetsFlutterBinding.ensureInitialized();
+  FlutterNativeSplash.preserve(widgetsBinding: binding);
+
   final notifications = NotificationService();
-  await notifications.init();
   runApp(
-    FocusTimeApp(
+    FocusFlowApp(
       navigatorKey: rootNavigatorKey,
       notifications: notifications,
     ),
   );
+
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(notifications.init());
+  });
 }
 
-class FocusTimeApp extends StatelessWidget {
-  const FocusTimeApp({
+class FocusFlowApp extends StatelessWidget {
+  const FocusFlowApp({
     super.key,
     required this.navigatorKey,
     required this.notifications,
@@ -45,7 +54,7 @@ class FocusTimeApp extends StatelessWidget {
             navigatorKey: navigatorKey,
             audioService: c.read<AudioService>(),
             notificationService: c.read<NotificationService>(),
-          )..init(),
+          ),
         ),
       ],
       child: Consumer<ThemeProvider>(
@@ -55,13 +64,13 @@ class FocusTimeApp extends StatelessWidget {
             child: MaterialApp(
               navigatorKey: navigatorKey,
               debugShowCheckedModeBanner: false,
-              title: 'Focus Time',
+              title: AppStrings.appName,
               theme: buildAppTheme(isDark: false),
               darkTheme: buildAppTheme(isDark: true),
               themeMode: theme.themeMode,
-              themeAnimationDuration: const Duration(milliseconds: 420),
-              themeAnimationCurve: Curves.easeInOutCubic,
-              home: const SplashScreen(),
+              themeAnimationDuration: const Duration(milliseconds: 220),
+              themeAnimationCurve: Curves.easeOutCubic,
+              home: const AppBootstrap(),
             ),
           );
         },

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,16 +12,49 @@ class StorageService {
   StorageService._();
   static final StorageService instance = StorageService._();
 
+  Timer? _tasksDebounce;
+  List<TaskModel>? _pendingActive;
+  List<CompletedTaskRecord>? _pendingCompleted;
+  bool _flushInFlight = false;
+
   Future<void> saveTasks({
     required List<TaskModel> active,
     required List<CompletedTaskRecord> completed,
+    bool immediate = false,
   }) async {
-    final prefs = await SharedPreferences.getInstance();
-    final map = {
-      'active': active.map((e) => e.toJson()).toList(),
-      'completed': completed.map((e) => e.toJson()).toList(),
-    };
-    await prefs.setString(_keyTasks, jsonEncode(map));
+    _pendingActive = List<TaskModel>.from(active);
+    _pendingCompleted = List<CompletedTaskRecord>.from(completed);
+    _tasksDebounce?.cancel();
+    if (immediate) {
+      await _flushTasks();
+      return;
+    }
+    _tasksDebounce = Timer(const Duration(milliseconds: 450), () {
+      unawaited(_flushTasks());
+    });
+  }
+
+  Future<void> flushTasks() async {
+    _tasksDebounce?.cancel();
+    await _flushTasks();
+  }
+
+  Future<void> _flushTasks() async {
+    if (_pendingActive == null || _pendingCompleted == null) return;
+    if (_flushInFlight) return;
+    _flushInFlight = true;
+    final active = _pendingActive!;
+    final completed = _pendingCompleted!;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final map = {
+        'active': active.map((e) => e.toJson()).toList(),
+        'completed': completed.map((e) => e.toJson()).toList(),
+      };
+      await prefs.setString(_keyTasks, jsonEncode(map));
+    } finally {
+      _flushInFlight = false;
+    }
   }
 
   Future<({List<TaskModel> active, List<CompletedTaskRecord> completed})> loadTasks() async {
@@ -51,5 +85,9 @@ class StorageService {
   Future<bool> loadDarkMode({bool defaultDark = true}) async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_keyDark) ?? defaultDark;
+  }
+
+  void dispose() {
+    _tasksDebounce?.cancel();
   }
 }

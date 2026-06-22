@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
@@ -19,7 +20,11 @@ class TaskProvider extends ChangeNotifier {
     required NotificationService notificationService,
   })  : _navigatorKey = navigatorKey,
         _audio = audioService,
-        _notifications = notificationService;
+        _notifications = notificationService {
+    initialization = _initialize();
+  }
+
+  late final Future<void> initialization;
 
   final GlobalKey<NavigatorState> _navigatorKey;
   final AudioService _audio;
@@ -27,13 +32,20 @@ class TaskProvider extends ChangeNotifier {
 
   final List<TaskModel> _active = [];
   final List<CompletedTaskRecord> _completed = [];
+  final Map<String, ValueNotifier<TaskModel>> _taskNotifiers = {};
   Timer? _ticker;
+  int _structureVersion = 0;
 
   final List<TaskModel> _completionQueue = [];
   bool _dialogOpen = false;
 
   List<TaskModel> get activeTasks => List.unmodifiable(_active);
   List<CompletedTaskRecord> get completedTasks => List.unmodifiable(_completed);
+  List<String> get activeTaskIds => _active.map((t) => t.id).toList(growable: false);
+
+  int get structureVersion => _structureVersion;
+
+  ValueListenable<TaskModel> listenableFor(String id) => _taskNotifiers[id]!;
 
   double get totalFocusHours =>
       _completed.fold<double>(0, (sum, t) => sum + t.durationSeconds / 3600.0);
@@ -71,30 +83,59 @@ class TaskProvider extends ChangeNotifier {
     return streak;
   }
 
-  Future<void> init() async {
+  void _attachNotifier(TaskModel task) {
+    _taskNotifiers[task.id] = ValueNotifier(task);
+  }
+
+  void _detachNotifier(String id) {
+    _taskNotifiers.remove(id)?.dispose();
+  }
+
+  void _publishTask(int index, TaskModel task) {
+    _active[index] = task;
+    final notifier = _taskNotifiers[task.id];
+    if (notifier != null) {
+      notifier.value = task;
+    }
+  }
+
+  void _notifyStructureChanged() {
+    _structureVersion++;
+    notifyListeners();
+  }
+
+  Future<void> _initialize() async {
     final data = await StorageService.instance.loadTasks();
+    for (final notifier in _taskNotifiers.values) {
+      notifier.dispose();
+    }
+    _taskNotifiers.clear();
     _active
       ..clear()
       ..addAll(data.active);
     _completed
       ..clear()
       ..addAll(data.completed);
+    for (final task in _active) {
+      _attachNotifier(task);
+    }
     syncTimersAfterResume();
     if (_active.any((t) => t.isRunning && !t.completionPending && t.remainingSeconds > 0)) {
       _ensureTicker();
     }
-    notifyListeners();
+    _notifyStructureChanged();
   }
 
   void syncTimersAfterResume() {
     final now = DateTime.now();
     var changed = false;
+    var runningCountChanged = false;
     final done = <TaskModel>[];
     for (var i = 0; i < _active.length; i++) {
       final t = _active[i];
       if (!t.isRunning || t.completionPending || t.remainingSeconds <= 0) continue;
       if (t.lastTickAt == null) {
-        _active[i] = t.copyWith(lastTickAt: now);
+        _publishTask(i, t.copyWith(lastTickAt: now));
         changed = true;
         continue;
       }
@@ -103,20 +144,26 @@ class TaskProvider extends ChangeNotifier {
       changed = true;
       final nextRem = max(0, t.remainingSeconds - elapsed);
       if (nextRem <= 0) {
-        _active[i] = t.copyWith(
-          remainingSeconds: 0,
-          isRunning: false,
-          completionPending: true,
-          clearLastTick: true,
+        runningCountChanged = true;
+        _publishTask(
+          i,
+          t.copyWith(
+            remainingSeconds: 0,
+            isRunning: false,
+            completionPending: true,
+            clearLastTick: true,
+          ),
         );
         done.add(_active[i]);
       } else {
-        _active[i] = t.copyWith(remainingSeconds: nextRem, lastTickAt: now);
+        _publishTask(i, t.copyWith(remainingSeconds: nextRem, lastTickAt: now));
       }
     }
     if (changed) {
-      notifyListeners();
-      unawaited(_persist());
+      _schedulePersist();
+    }
+    if (runningCountChanged) {
+      _notifyStructureChanged();
     }
     for (final t in done) {
       _beginCompletionFlow(t);
@@ -125,28 +172,30 @@ class TaskProvider extends ChangeNotifier {
 
   void _tick() {
     final now = DateTime.now();
-    var changed = false;
+    var runningCountChanged = false;
     final completions = <TaskModel>[];
     for (var i = 0; i < _active.length; i++) {
       final t = _active[i];
       if (t.completionPending || !t.isRunning || t.remainingSeconds <= 0) continue;
-      changed = true;
       final nextRem = t.remainingSeconds - 1;
       if (nextRem <= 0) {
-        _active[i] = t.copyWith(
-          remainingSeconds: 0,
-          isRunning: false,
-          completionPending: true,
-          clearLastTick: true,
+        runningCountChanged = true;
+        _publishTask(
+          i,
+          t.copyWith(
+            remainingSeconds: 0,
+            isRunning: false,
+            completionPending: true,
+            clearLastTick: true,
+          ),
         );
         completions.add(_active[i]);
       } else {
-        _active[i] = t.copyWith(remainingSeconds: nextRem, lastTickAt: now);
+        _publishTask(i, t.copyWith(remainingSeconds: nextRem, lastTickAt: now));
       }
     }
-    if (changed) {
-      notifyListeners();
-      unawaited(_persist());
+    if (runningCountChanged) {
+      _notifyStructureChanged();
     }
     for (final c in completions) {
       _beginCompletionFlow(c);
@@ -167,10 +216,17 @@ class TaskProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> _persist() => StorageService.instance.saveTasks(
+  void _schedulePersist({bool immediate = false}) {
+    unawaited(
+      StorageService.instance.saveTasks(
         active: _active,
         completed: _completed,
-      );
+        immediate: immediate,
+      ),
+    );
+  }
+
+  Future<void> flushPersistence() => StorageService.instance.flushTasks();
 
   void _hapticAlarm() {
     for (var i = 0; i < 4; i++) {
@@ -221,13 +277,13 @@ class TaskProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> addTask({
+  void addTask({
     required String title,
     String? description,
     required int durationSeconds,
     required TaskPriority priority,
     required TaskCategory category,
-  }) async {
+  }) {
     final task = TaskModel(
       id: const Uuid().v4(),
       title: title.trim(),
@@ -240,55 +296,61 @@ class TaskProvider extends ChangeNotifier {
       createdAt: DateTime.now(),
     );
     _active.insert(0, task);
-    notifyListeners();
-    await _persist();
+    _attachNotifier(task);
+    _notifyStructureChanged();
+    _schedulePersist(immediate: true);
   }
 
-  Future<void> deleteTask(String id) async {
+  void deleteTask(String id) {
     final wasPending = _active.any((t) => t.id == id && t.completionPending);
     if (wasPending) {
       unawaited(_audio.stopAlarm());
     }
     _active.removeWhere((t) => t.id == id);
+    _detachNotifier(id);
     _completionQueue.removeWhere((t) => t.id == id);
     _stopTickerIfIdle();
-    notifyListeners();
-    await _persist();
+    _notifyStructureChanged();
+    _schedulePersist(immediate: true);
   }
 
-  Future<void> togglePlayPause(String id) async {
+  void togglePlayPause(String id) {
     final i = _active.indexWhere((t) => t.id == id);
     if (i < 0) return;
     final t = _active[i];
     if (t.completionPending) return;
     if (t.isRunning) {
-      _active[i] = t.copyWith(isRunning: false, clearLastTick: true);
+      _publishTask(i, t.copyWith(isRunning: false, clearLastTick: true));
       _stopTickerIfIdle();
+      _notifyStructureChanged();
     } else {
       if (t.remainingSeconds <= 0) return;
-      _active[i] = t.copyWith(isRunning: true, lastTickAt: DateTime.now());
+      _publishTask(i, t.copyWith(isRunning: true, lastTickAt: DateTime.now()));
       _ensureTicker();
+      _notifyStructureChanged();
     }
-    notifyListeners();
-    await _persist();
+    _schedulePersist();
   }
 
-  Future<void> resetTask(String id) async {
+  void resetTask(String id) {
     final i = _active.indexWhere((t) => t.id == id);
     if (i < 0) return;
     final t = _active[i];
-    _active[i] = t.copyWith(
-      remainingSeconds: t.durationSeconds,
-      isRunning: false,
-      completionPending: false,
-      clearLastTick: true,
+    _publishTask(
+      i,
+      t.copyWith(
+        remainingSeconds: t.durationSeconds,
+        isRunning: false,
+        completionPending: false,
+        clearLastTick: true,
+      ),
     );
     _stopTickerIfIdle();
-    notifyListeners();
-    await _persist();
+    _notifyStructureChanged();
+    _schedulePersist();
   }
 
-  Future<void> completeTaskManually(String id) async {
+  void completeTaskManually(String id) {
     final i = _active.indexWhere((t) => t.id == id);
     if (i < 0) return;
     final t = _active[i];
@@ -304,13 +366,14 @@ class TaskProvider extends ChangeNotifier {
     );
     _completed.insert(0, record);
     _active.removeAt(i);
+    _detachNotifier(id);
     _completionQueue.removeWhere((x) => x.id == id);
     _stopTickerIfIdle();
-    notifyListeners();
-    await _persist();
+    _notifyStructureChanged();
+    _schedulePersist(immediate: true);
   }
 
-  Future<void> markSessionDone(String id, {bool closeDialogIfOpen = true}) async {
+  void markSessionDone(String id, {bool closeDialogIfOpen = true}) {
     final i = _active.indexWhere((t) => t.id == id && t.completionPending);
     if (i < 0) return;
     unawaited(_audio.stopAlarm());
@@ -326,6 +389,7 @@ class TaskProvider extends ChangeNotifier {
     );
     _completed.insert(0, record);
     _active.removeAt(i);
+    _detachNotifier(id);
     _completionQueue.removeWhere((x) => x.id == id);
     if (closeDialogIfOpen && _dialogOpen) {
       final ctx = _navigatorKey.currentContext;
@@ -334,13 +398,18 @@ class TaskProvider extends ChangeNotifier {
       }
     }
     _stopTickerIfIdle();
-    notifyListeners();
-    await _persist();
+    _notifyStructureChanged();
+    _schedulePersist(immediate: true);
   }
 
   @override
   void dispose() {
     _ticker?.cancel();
+    unawaited(StorageService.instance.flushTasks());
+    for (final notifier in _taskNotifiers.values) {
+      notifier.dispose();
+    }
+    _taskNotifiers.clear();
     super.dispose();
   }
 }

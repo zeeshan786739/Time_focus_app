@@ -2,18 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:focus_time_app/main.dart';
 import 'package:focus_time_app/services/notification_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('App builds and shows splash branding', (WidgetTester tester) async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets('App has no in-app splash tagline screen', (WidgetTester tester) async {
     final navKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
-      FocusTimeApp(
+      FocusFlowApp(
         navigatorKey: navKey,
         notifications: NotificationService(),
       ),
     );
     await tester.pump();
-    expect(find.text('Focus Time'), findsOneWidget);
-    expect(find.textContaining('Calm focus'), findsOneWidget);
+    expect(find.textContaining('Calm focus'), findsNothing);
   });
 }

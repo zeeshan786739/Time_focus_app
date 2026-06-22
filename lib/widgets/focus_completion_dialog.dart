@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 
 import '../core/constants/app_colors.dart';
 import '../core/constants/app_strings.dart';
@@ -40,10 +39,10 @@ class FocusCompletionDialog extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: AppColors.accent.withValues(alpha: 0.35),
-              blurRadius: 40,
+              color: AppColors.accent.withValues(alpha: 0.28),
+              blurRadius: 28,
               spreadRadius: -8,
-              offset: const Offset(0, 16),
+              offset: const Offset(0, 12),
             ),
           ],
           border: Border.all(
@@ -65,22 +64,13 @@ class FocusCompletionDialog extends StatelessWidget {
                       AppColors.accent.withValues(alpha: 0.15),
                     ],
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.secondaryAccent.withValues(alpha: 0.4),
-                      blurRadius: 24,
-                    ),
-                  ],
                 ),
                 child: Icon(
                   Icons.spa_rounded,
                   size: 40,
                   color: isDark ? Colors.white : AppColors.accent,
                 ),
-              )
-                  .animate()
-                  .scale(duration: 500.ms, curve: Curves.easeOutBack)
-                  .shimmer(duration: 1800.ms, color: Colors.white24),
+              ),
               const SizedBox(height: 24),
               Text(
                 title,
@@ -116,8 +106,8 @@ class FocusCompletionDialog extends StatelessWidget {
                       ),
                       child: Text(
                         AppStrings.stopAlarm,
-                        style: TextStyle(
-                          color: isDark ? AppColors.warning : AppColors.warning,
+                        style: const TextStyle(
+                          color: AppColors.warning,
                           fontWeight: FontWeight.w600,
                         ),
                       ),

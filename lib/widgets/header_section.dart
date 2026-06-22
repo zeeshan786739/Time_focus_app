@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
 
 import '../core/constants/app_strings.dart';
@@ -39,7 +38,7 @@ class HeaderSection extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                       letterSpacing: 1.2,
                     ),
-              ).animate().fadeIn(duration: 400.ms).slideX(begin: -0.04, end: 0),
+              ),
               const SizedBox(height: 8),
               Text(
                 _greeting(),
@@ -47,14 +46,14 @@ class HeaderSection extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                       letterSpacing: -0.8,
                     ),
-              ).animate().fadeIn(delay: 80.ms, duration: 450.ms).slideY(begin: 0.06, end: 0),
+              ),
               const SizedBox(height: 6),
               Text(
                 dateStr,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55),
                     ),
-              ).animate().fadeIn(delay: 140.ms, duration: 400.ms),
+              ),
             ],
           ),
         ),
@@ -62,7 +61,7 @@ class HeaderSection extends StatelessWidget {
           icon: isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
           onPressed: onThemeToggle,
           tooltip: isDark ? 'Light mode' : 'Dark mode',
-        ).animate().fadeIn(delay: 200.ms).scale(begin: const Offset(0.85, 0.85)),
+        ),
       ],
     );
   }

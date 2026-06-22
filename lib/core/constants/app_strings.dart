@@ -1,5 +1,5 @@
 abstract final class AppStrings {
-  static const String appName = 'Focus Time';
+  static const String appName = 'FocusFlow';
   static const String quote =
       'Deep work is the ability to focus without distraction on a cognitively demanding task.';
   static const String focusCompletedTitle = 'Focus session completed';

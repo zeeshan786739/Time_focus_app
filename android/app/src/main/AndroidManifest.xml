@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <application
-        android:label="Focus Time"
+        android:label="FocusFlow"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

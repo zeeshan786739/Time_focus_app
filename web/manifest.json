@@ -1,6 +1,6 @@
 {
-    "name": "Focus Time",
-    "short_name": "Focus Time",
+    "name": "FocusFlow",
+    "short_name": "FocusFlow",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0F172A",

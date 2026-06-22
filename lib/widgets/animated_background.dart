@@ -1,100 +1,67 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../core/constants/app_colors.dart';
 
-class AnimatedBackground extends StatefulWidget {
+/// Static gradient background — no continuous animation to keep scrolling smooth.
+class AnimatedBackground extends StatelessWidget {
   const AnimatedBackground({super.key, required this.isDark, required this.child});
 
   final bool isDark;
   final Widget child;
 
   @override
-  State<AnimatedBackground> createState() => _AnimatedBackgroundState();
-}
-
-class _AnimatedBackgroundState extends State<AnimatedBackground>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 18),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        final t = _controller.value;
-        final colors = widget.isDark
-            ? [
-                AppColors.darkBgTop,
-                Color.lerp(AppColors.darkBgMid, const Color(0xFF312E81), t)!,
-                AppColors.darkBgBottom,
-              ]
-            : [
-                AppColors.lightBgTop,
-                Color.lerp(AppColors.lightBgMid, Colors.white, t)!,
-                AppColors.lightBgBottom,
-              ];
-
-        return Stack(
-          fit: StackFit.expand,
-          alignment: Alignment.topLeft,
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: colors,
-                ),
-              ),
+    return Stack(
+      fit: StackFit.expand,
+      alignment: Alignment.topLeft,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: isDark
+                  ? const [
+                      AppColors.darkBgTop,
+                      AppColors.darkBgMid,
+                      AppColors.darkBgBottom,
+                    ]
+                  : const [
+                      AppColors.lightBgTop,
+                      AppColors.lightBgMid,
+                      AppColors.lightBgBottom,
+                    ],
             ),
-            if (widget.isDark)
-              Positioned(
-                top: -80 + 40 * t,
-                right: -60,
-                child: _GlowOrb(
-                  color: AppColors.accent.withValues(alpha: 0.22),
-                  size: 220,
-                ),
-              ),
-            if (widget.isDark)
-              Positioned(
-                bottom: 100 - 50 * t,
-                left: -40,
-                child: _GlowOrb(
-                  color: AppColors.secondaryAccent.withValues(alpha: 0.12),
-                  size: 180,
-                ),
-              ),
-            if (!widget.isDark)
-              Positioned(
-                top: 40,
-                right: -20,
-                child: _GlowOrb(
-                  color: AppColors.accent.withValues(alpha: 0.12),
-                  size: 200,
-                ),
-              ),
-            widget.child,
-          ],
-        );
-      },
+          ),
+        ),
+        if (isDark) ...[
+          Positioned(
+            top: -60,
+            right: -40,
+            child: _GlowOrb(
+              color: AppColors.accent.withValues(alpha: 0.14),
+              size: 200,
+            ),
+          ),
+          Positioned(
+            bottom: 80,
+            left: -30,
+            child: _GlowOrb(
+              color: AppColors.secondaryAccent.withValues(alpha: 0.08),
+              size: 160,
+            ),
+          ),
+        ] else
+          Positioned(
+            top: 48,
+            right: -16,
+            child: _GlowOrb(
+              color: AppColors.accent.withValues(alpha: 0.08),
+              size: 180,
+            ),
+          ),
+        child,
+      ],
     );
   }
 }
@@ -108,14 +75,17 @@ class _GlowOrb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IgnorePointer(
-      child: ImageFiltered(
-        imageFilter: ImageFilter.blur(sigmaX: 60, sigmaY: 60),
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: color,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [
+              color,
+              color.withValues(alpha: 0),
+            ],
+            stops: const [0.2, 1],
           ),
         ),
       ),
