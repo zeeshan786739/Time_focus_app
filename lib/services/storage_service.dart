@@ -3,10 +3,12 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/reminder_settings_model.dart';
 import '../models/task_model.dart';
 
 const _keyTasks = 'focus_time_tasks_v1';
 const _keyDark = 'focus_time_dark_v1';
+const _keyReminder = 'focusflow_reminder_v1';
 
 class StorageService {
   StorageService._();
@@ -85,6 +87,22 @@ class StorageService {
   Future<bool> loadDarkMode({bool defaultDark = true}) async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_keyDark) ?? defaultDark;
+  }
+
+  Future<void> saveReminderSettings(ReminderSettings settings) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyReminder, jsonEncode(settings.toJson()));
+  }
+
+  Future<ReminderSettings> loadReminderSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_keyReminder);
+    if (raw == null || raw.isEmpty) return ReminderSettings.defaults;
+    try {
+      return ReminderSettings.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return ReminderSettings.defaults;
+    }
   }
 
   void dispose() {

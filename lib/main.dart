@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 
 import 'core/constants/app_strings.dart';
 import 'core/theme/app_theme.dart';
+import 'providers/analytics_provider.dart';
+import 'providers/reminder_provider.dart';
 import 'providers/task_provider.dart';
 import 'providers/theme_provider.dart';
 import 'screens/app_bootstrap.dart';
@@ -54,6 +56,15 @@ class FocusFlowApp extends StatelessWidget {
             navigatorKey: navigatorKey,
             audioService: c.read<AudioService>(),
             notificationService: c.read<NotificationService>(),
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (c) => AnalyticsProvider(c.read<TaskProvider>()),
+        ),
+        ChangeNotifierProvider(
+          create: (c) => ReminderProvider(
+            notifications: c.read<NotificationService>(),
+            tasks: c.read<TaskProvider>(),
           ),
         ),
       ],

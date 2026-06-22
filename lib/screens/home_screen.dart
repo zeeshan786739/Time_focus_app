@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -14,35 +12,8 @@ import '../widgets/custom_buttons.dart';
 import '../widgets/header_section.dart';
 import '../widgets/stats_cards.dart';
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
-
-  @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    final tasks = context.read<TaskProvider>();
-    if (state == AppLifecycleState.resumed) {
-      tasks.syncTimersAfterResume();
-    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
-      unawaited(tasks.flushPersistence());
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
